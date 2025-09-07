@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>BLE Live Data</title>
+  <style>
+    .device {
+      padding: 8px;
+      margin: 4px;
+      border: 1px solid #aaa;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-block;
+    }
+    .device:hover {
+      background-color: #f0f0f0;
+    }
+    .selected {
+      background-color: #007bff;
+      color: white;
+      border-color: #007bff;
+    }
+    button {
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <h1>BLE Live Streaming</h1>
+
+  <button onclick="scanDevices()">Scan Devices</button>
+  <div id="deviceList"></div>
+
+  <button onclick="connectDevice()">Connect to Device</button>
+  <p id="status">Not connected</p>
+
+  <h2>Heart Rate: <span id="hr">--</span> bpm</h2>
+
+  <script>
+    let devices = [];
+    let selectedDevice = null;
+
+    async function scanDevices() {
+      const res = await fetch("http://localhost:8000/scan");
+      devices = await res.json();
+
+      const listDiv = document.getElementById("deviceList");
+      listDiv.innerHTML = ""; // clear old list
+
+      devices.forEach((d, i) => {
+        const div = document.createElement("div");
+        div.textContent = `${d.name} (${d.address})`;
+        div.classList.add("device");
+
+        div.onclick = () => {
+          // clear old selection
+          document.querySelectorAll(".device").forEach(el => el.classList.remove("selected"));
+          div.classList.add("selected");
+          selectedDevice = d;
+        };
+
+        listDiv.appendChild(div);
+      });
+    }
+
+    async function connectDevice() {
+      if (!selectedDevice) return alert("Please select a device first!");
+
+      await fetch(`http://localhost:8000/connect/${selectedDevice.address}`, { method: "POST" });
+      document.getElementById("status").textContent = `Connected to ${selectedDevice.name}`;
+
+      // Start WebSocket
+      const ws = new WebSocket("ws://localhost:8000/ws");
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.heart_rate) {
+          document.getElementById("hr").textContent = data.heart_rate;
+        }
+      };
+    }
+  </script>
+</body>
+</html>
